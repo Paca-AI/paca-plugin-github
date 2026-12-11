@@ -9,6 +9,7 @@
   "backend": {
     "allowedConfigKeys": ["ENCRYPTION_KEY"],
     "allowedOutboundDomains": ["api.github.com"],
+    "concurrency": 4,
     "sensitiveFields": {
       "github_apps": ["webhook_secret_enc", "private_key_enc"],
       "github_tokens": ["token_enc", "webhook_secret_enc"]

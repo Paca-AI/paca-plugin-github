@@ -23,6 +23,7 @@ The plugin has no HTTP routes of its own: core calls the internal-only `POST /_g
 - `spi_*.go` implement the provider operations; the conformance suite (`spi_conformance_test.go`) runs them against a fake GitHub.
 - Owns the schema `plugin_data_com_paca_github` (`github_apps`, `github_app_installations`, `github_tokens`, `github_manifest_sessions`); App private keys, tokens and webhook secrets are stored encrypted with AES-256-GCM using the `ENCRYPTION_KEY` config value.
 - `spi_token.go` holds everything specific to token connections; the kind a setup creates is chosen by `Params["kind"]` (`app` by default, `token`). The provider reports per-kind behaviour in `capabilities.kinds`.
+- `backend.concurrency: 4` in `plugin.json` lets a core with WASM instance pooling run up to four calls at once (the host caps it with `PLUGINS_MAX_INSTANCES`; older cores ignore the field and run one instance). Most provider calls spend their time waiting on `api.github.com`, so with one instance every caller queues behind the slowest round trip. Running as several instances is safe because the plugin keeps no state in WASM memory that a later call relies on: data lives in the plugin's schema, the installation-token cache in `paca.cache` (host side, shared by all instances), and the package-level variables are constants or per-process caches (compiled regexps). `Init` only wires handlers and runs once per instance. Keep it that way: state another call must see belongs in the database or `paca.cache`, not in Go globals.
 
 ### Upgrading from 0.4.x
 

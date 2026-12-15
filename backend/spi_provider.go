@@ -66,6 +66,7 @@ func (p *ghProvider) Describe() gp.Info {
 			ResolveThreads:      true,
 			FileRead:            true,
 			IssueList:           true,
+			ReviewList:          true,
 			Labels:              true,
 			ReviewerRequests:    true,
 			Assignees:           true,

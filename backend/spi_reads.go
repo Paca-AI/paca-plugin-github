@@ -327,6 +327,46 @@ func (p *ghProvider) ListThreads(_ context.Context, req gp.PagedCRRequest) (gp.T
 	return out, nil
 }
 
+type ghReview struct {
+	ID          int64     `json:"id"`
+	Body        string    `json:"body"`
+	State       string    `json:"state"`
+	HTMLURL     string    `json:"html_url"`
+	CommitID    string    `json:"commit_id"`
+	SubmittedAt time.Time `json:"submitted_at"`
+	User        ghUser    `json:"user"`
+}
+
+// ListReviews implements gp.ReviewLister: the reviews submitted on a change
+// request, oldest first. A review whose findings live only in its body has no
+// threads, so ListThreads cannot surface it; this reads them directly.
+func (p *ghProvider) ListReviews(_ context.Context, req gp.PagedCRRequest) (gp.ReviewPage, error) {
+	num, err := number(req.Number)
+	if err != nil {
+		return gp.ReviewPage{}, err
+	}
+	pg, err := page(req.Cursor)
+	if err != nil {
+		return gp.ReviewPage{}, err
+	}
+	api, repo, err := p.apiFor(req.Target)
+	if err != nil {
+		return gp.ReviewPage{}, err
+	}
+	var rs []ghReview
+	if err := api.get(repo+"/pulls/"+num+"/reviews?per_page="+strconv.Itoa(listPerPage)+"&page="+strconv.Itoa(pg), &rs); err != nil {
+		return gp.ReviewPage{}, err
+	}
+	out := gp.ReviewPage{Items: []gp.Review{}, NextCursor: nextPage(len(rs), pg)}
+	for _, r := range rs {
+		out.Items = append(out.Items, gp.Review{
+			ID: strconv.FormatInt(r.ID, 10), Author: r.User.Login, AuthorKind: actorOf(r.User).Kind,
+			State: strings.ToLower(r.State), Body: r.Body, CommitSHA: r.CommitID, URL: r.HTMLURL, SubmittedAt: r.SubmittedAt,
+		})
+	}
+	return out, nil
+}
+
 type ghComment struct {
 	ID        int64     `json:"id"`
 	Body      string    `json:"body"`

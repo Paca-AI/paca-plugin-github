@@ -56,10 +56,17 @@ func TestWebhook_IssueAssignedToThisApp(t *testing.T) {
 func TestWebhook_ReviewsAndReviewComments(t *testing.T) {
 	p, _, _ := seededProvider(t)
 	review := delivery("pull_request_review", "d-rv", map[string]any{"action": "submitted", "repository": repoPayload, "sender": userSender,
-		"pull_request": prPayload(nil), "review": map[string]any{"id": 11, "body": "@paca-bot please fix", "state": "changes_requested"}})
+		"pull_request": prPayload(nil), "review": map[string]any{"id": 11, "body": "@paca-bot please fix", "state": "changes_requested", "commit_id": "c-rv"}})
 	ev := parseOne(t, p, review)
-	if ev.Kind != gp.EventReview || len(ev.Addressed) != 1 || ev.Location.CommentID != "11" {
+	if ev.Kind != gp.EventReview || len(ev.Addressed) != 1 || ev.Location.CommentID != "11" ||
+		ev.ReviewState != "changes_requested" || ev.ReviewCommitSHA != "c-rv" {
 		t.Errorf("review: %+v", ev)
+	}
+	approved := delivery("pull_request_review", "d-rv-ok", map[string]any{"action": "submitted", "repository": repoPayload, "sender": userSender,
+		"pull_request": prPayload(nil), "review": map[string]any{"id": 12, "body": "lgtm", "state": "approved", "commit_id": "c-ok"}})
+	ev = parseOne(t, p, approved)
+	if ev.ReviewState != "approved" || ev.ReviewCommitSHA != "c-ok" {
+		t.Errorf("approved review: %+v", ev)
 	}
 	dismissed := delivery("pull_request_review", "d-rv2", map[string]any{"action": "dismissed", "repository": repoPayload, "sender": userSender,
 		"pull_request": prPayload(nil), "review": map[string]any{"id": 11}})

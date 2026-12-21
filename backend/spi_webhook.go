@@ -88,9 +88,10 @@ type ghDelivery struct {
 		Line int    `json:"line"`
 	} `json:"comment"`
 	Review *struct {
-		ID    int64  `json:"id"`
-		Body  string `json:"body"`
-		State string `json:"state"`
+		ID       int64  `json:"id"`
+		Body     string `json:"body"`
+		State    string `json:"state"`
+		CommitID string `json:"commit_id"`
 	} `json:"review"`
 	PullRequest *ghPRPayload `json:"pull_request"`
 	CheckRun    *struct {
@@ -164,6 +165,14 @@ func prSubject(pr *ghPRPayload, baseRepo string) *gp.EventSubject {
 	return &gp.EventSubject{Kind: gp.SubjectChangeRequest, Number: strconv.Itoa(pr.Number), Head: head, Base: pr.Base.Ref, Draft: pr.Draft, Author: pr.User.Login, URL: pr.HTMLURL}
 }
 
+func normalizeReviewState(state string) string {
+	switch s := strings.ToLower(strings.TrimSpace(state)); s {
+	case "approved", "changes_requested", "commented", "dismissed", "pending":
+		return s
+	}
+	return ""
+}
+
 func conclusionOf(c string) string {
 	switch c {
 	case "success", "neutral":
@@ -224,6 +233,8 @@ func (d *ghDelivery) normalize(name string, app appRecord) (gp.Event, bool) {
 			return gp.Event{}, false
 		}
 		ev.Kind, ev.Action, ev.Text = gp.EventReview, "submitted", d.Review.Body
+		ev.ReviewState = normalizeReviewState(d.Review.State)
+		ev.ReviewCommitSHA = d.Review.CommitID
 		ev.Subject = prSubject(d.PullRequest, d.Repository.FullName)
 		ev.Location = &gp.Location{CommentID: strconv.FormatInt(d.Review.ID, 10)}
 		address(d.Review.Body)

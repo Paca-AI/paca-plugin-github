@@ -1,0 +1,16 @@
+# A fake GitHub API for the specs. The plugin only ever calls api.github.com,
+# so on the stack's "external" network that name is this container, serving
+# HTTPS with the e2e certificate.
+services:
+  fake-github:
+    image: oven/bun:1.2.23-alpine
+    command: ["bun", "/app/fake-github.ts"]
+    volumes:
+      - ${PLUGIN_E2E_DIR}/fake-github.ts:/app/fake-github.ts:ro
+      - ${E2E_CERT_DIR}:/certs:ro
+    ports:
+      # Where the specs read the webhooks Paca registered.
+      - "127.0.0.1:9447:8080"
+    networks:
+      e2e-external:
+        aliases: [api.github.com]
